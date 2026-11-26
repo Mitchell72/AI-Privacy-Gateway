@@ -1,75 +1,72 @@
 # Assistance
 
-## Milestone 1 Assistance
+## Milestone 1
 
-### AI Suggestion
+AI suggested using request-specific placeholders such as `[[r1:NAME:1]]` instead of a generic redaction token.
 
-Use request-specific placeholders such as [[r1:NAME:1]] instead of a generic placeholder such as [REDACTED].
+I accepted the suggestion because unique placeholders allow different values to be tracked and restored safely. I checked the format against the project requirements and used it in the planned cases.
 
-### Decision
+## Milestone 2
 
-The suggestion was accepted because request-specific placeholders make it possible to track and restore different protected values.
+AI helped organize the prototype into separate responsibilities for masking, provider behavior, response processing, pipeline coordination, and tests.
 
-### How It Was Checked
+I used the suggested separation because it made the pipeline easier to understand and test. I verified the implementation by compiling it, running the program with synthetic data, and executing the M2 test suite.
 
-The placeholder format was compared with the example in the project handbook.
+Observed M2 result:
 
-The same format was also used in the planned test cases.
+```text
+Tests Passed: 5
+Tests Failed: 0
+```
 
----
+## Milestone 3
 
-## Milestone 2 Assistance
+### Refactoring
 
-### AI Suggestion
+AI suggested separating detection, policy handling, placeholder mapping, request state, provider behavior, response validation, and restoration.
 
-Separate the working prototype into small Java components instead of placing the entire gateway inside one class.
+I implemented these responsibilities in separate classes. The small `SensitiveCategory` and `Policy` enums were kept together in `GatewayTypes.java`.
 
-The suggested responsibilities were:
-
-- SensitiveDataMasker for detection and masking
-- MaskingResult for masked text and mappings
-- MockProvider for deterministic offline provider behavior
-- ResponseProcessor for validation and restoration
-- Main for the complete request flow
-- GatewayTests for automated testing
-
-### Decision
-
-I accepted the suggestion because the separate classes make each part of the pipeline easier to understand, test, and modify.
-
-### How It Was Checked
-
-Each component was tested as part of the complete pipeline.
-
-The program was run with synthetic advising information and correctly produced:
-
-Input -> Detection -> Masking -> Offline Mock Provider -> Validation -> Restoration -> Output
-
-The masking output was manually checked to confirm that the original name, student ID, and email were not present in the provider-facing text.
-
-The automated test program was also run.
+I verified the refactor through compilation, manual end-to-end execution, and automated tests.
 
 Observed result:
 
-Tests Passed: 5
-
+```text
+Tests Passed: 20
 Tests Failed: 0
+```
 
-### Additional AI Assistance
+### Testing and Evaluation
 
-AI was also used to suggest test cases for:
+AI suggested M3 cases for overlaps, policy behavior, request isolation, invalid placeholders, provider failures, punctuation, Unicode text, and restoration checks.
 
-- Repeated sensitive values
-- No sensitive information
-- Invalid placeholders
-- Multiple different entities in one request
+I implemented and ran the relevant cases locally. The test runner also returns a nonzero exit code if a check fails.
 
-### Decision
+AI also suggested reporting TP, FP, FN, precision, recall, and protected-value occurrences in the outbound payload.
 
-These suggestions were accepted because they directly matched required M2 behaviors.
+Observed evaluation:
 
-### How They Were Checked
+```text
+Detection TP: 7
+Detection FP: 0
+Detection FN: 0
+Precision: 1.000
+Recall: 1.000
+Outbound privacy leaks: 0
+```
 
-The tests were implemented and executed locally in Java.
+I treated these values only as results for the included synthetic cases.
 
-All five automated tests passed.
+### Prompt Comparison
+
+AI helped create Prompt V2 with a more consistent output structure and stronger instructions to preserve placeholders and avoid unsupported information.
+
+I compared V1 and V2 using the same three synthetic cases. The offline mock produced identical outputs because it does not interpret prompt meaning.
+
+I also manually evaluated the same masked cases in ChatGPT outside the Java program. Both prompts preserved placeholders in the tested cases, but V2 produced a more consistent `Advising Summary` / `Action Items` structure.
+
+I selected Prompt V2 for the current workflow.
+
+## Verification
+
+I verified important AI suggestions before including them in the project. Checks included compilation, manual execution, automated tests, detection/privacy metrics, and comparison with the project requirements.

@@ -1,204 +1,111 @@
 # Design
 
-## Scenario
+## Scenario and Goal
 
-The intended user is an academic advisor.
+The intended user is an academic advisor. The system converts rough advising notes into a short summary and action list while preventing selected sensitive information from being sent outside the local privacy boundary.
 
-The AI-assisted task is to convert rough notes from advising meetings into a short summary and action list for students.
+Supported categories are `NAME`, `EMAIL`, and `STUDENT_ID`.
 
-## Motivation
+## Architecture
 
-Academic advisors spend a large amount of time meeting with students and may need to organize information from many separate appointments. This system is intended to help create clear summaries while keeping selected sensitive student information local.
+The M3 pipeline is:
 
-## Sensitive Information
+`Advisor Notes -> Input Validation -> Detection -> Policy -> Mapping/Masking -> Offline Mock Provider -> Response Validation -> Local Restoration -> Final Output`
 
-The current prototype supports these categories:
+Main components:
 
-- NAME
-- EMAIL
-- STUDENT_ID
+- `InputValidator` rejects blank input and reserved placeholder syntax.
+- `SensitiveDataDetector` finds supported names, email addresses, and nine-digit student IDs.
+- `PolicyManager` applies `MASK` or `REMOVE`. Missing policy entries default to `MASK`.
+- `PlaceholderMapper` creates request-specific placeholders and preserves repeated values.
+- `RequestContext` owns the current request ID and placeholder mapping.
+- `MockProvider` provides deterministic offline behavior and simulated failures.
+- `ResponseValidator` rejects malformed, unknown, modified, missing, or foreign-request placeholders.
+- `Restorer` restores authorized values after validation.
+- `GatewayTests` contains automated M3 tests.
+- `EvaluationRunner` reports detection and outbound-privacy metrics.
+- `PromptLibrary` stores Prompt V1 and Prompt V2.
 
-Names are detected using a local synthetic term list.
+## Detection and Overlaps
 
-Email addresses and student IDs are detected using structured regular-expression patterns.
+Names are matched from a small local synthetic term list. Email addresses and student IDs are detected with regular-expression patterns.
 
-## Goal
-
-Allow academic advisors to use an AI-assisted workflow for summarizing advising notes while preventing selected sensitive information from being sent outside the local system.
-
-## Working M2 Pipeline
-
-Advisor Notes (Local) -> Sensitive Data Detection -> Local Masking + Request Mapping -> Masked Notes -> Offline Mock Provider -> Response Validation -> Local Restoration -> Final Advising Summary
-All original sensitive values and placeholder mappings remain local.
-Only the masked notes are passed to the provider,
-and returned placeholders are validated before local restoration.
-
-## Main Components
-
-### Main.java
-
-Handles command-line input and runs one complete request through the gateway.
-
-### SensitiveDataMasker.java
-
-Detects supported sensitive information and replaces it with request-specific placeholders.
-
-### MaskingResult.java
-
-Stores the masked text and the request-local placeholder mapping.
-
-### MockProvider.java
-
-Acts as a deterministic offline replacement for an external AI provider.
-
-It receives only masked text and returns a predictable advising summary and action list.
-
-### ResponseProcessor.java
-
-Checks placeholders returned by the provider.
-
-If an unknown placeholder is found, the response is rejected with a controlled error.
-
-If the response is valid, authorized values are restored locally.
-
-### GatewayTests.java
-
-Runs automated tests for the M2 prototype.
-
-## Request-Local Mapping
-
-Each request creates its own mapping between placeholders and original values.
-
-Example:
-
-[[r1:NAME:1]] -> Jordan Lee
-
-[[r1:EMAIL:1]] -> jordan.lee@example.com
-
-[[r1:STUDENT_ID:1]] -> 123456789
-
-The original values remain local.
+Overlaps are resolved deterministically. Candidates are ordered by starting position and then by longer match first. For example, `Jordan Lee` is selected instead of the shorter overlapping `Jordan`.
 
 ## Placeholder Format
 
+```text
 [[requestID:CATEGORY:number]]
+```
 
 Examples:
 
+```text
 [[r1:NAME:1]]
-
 [[r1:EMAIL:1]]
-
 [[r1:STUDENT_ID:1]]
+```
 
-Repeated occurrences of the same value use the same placeholder.
+Repeated occurrences of the same category/value pair reuse the same placeholder within a request.
 
-Different values in the same category receive different numbers.
+## Policy
 
-Example:
+- `MASK` replaces the protected value with a placeholder.
+- `REMOVE` removes the protected value from the outbound text.
 
-Jordan Lee -> [[r4:NAME:1]]
+If no policy is configured, the category defaults to `MASK`. Invalid policy text produces a controlled `GatewayException`.
 
-Alex Carter -> [[r4:NAME:2]]
+Values removed by `REMOVE` are not stored in the placeholder map and are not restored later.
 
-## Detection
+## Request State and Lifetime
 
-### Term-List Matching
+`RequestContext` keeps the placeholder mapping local to one request. The request ID is included in each placeholder so a response containing a placeholder from another request can be rejected.
 
-The prototype contains a small local list of synthetic student names:
+At the end of processing, `release()` clears the mapping and marks the context as released.
 
-- Jordan Lee
-- Alex Carter
-- Morgan Smith
+## Programming-Language Design
 
-This list is used for exact name matching.
+### Types and Contracts
 
-### Structured Patterns
+`SensitiveCategory` and `Policy` are enums, which limit the program to known category and policy values. `DetectedValue` stores a category, matched value, and source positions. `MaskingResult` carries the masked text and request context.
 
-Email addresses are detected using a regular-expression pattern.
+Method signatures also create clear boundaries between stages. For example, the mapper receives detections, policy, and request state, while the validator receives the provider response and only the current request context.
 
-Student IDs are detected as nine-digit numbers using a regular-expression pattern.
+### State Lifetime
 
-## Validation
+Most processing is local and short-lived. The main mutable security-sensitive state is the placeholder mapping inside `RequestContext`. Keeping it request-local limits accidental cross-request restoration.
 
-The response processor searches the provider response for placeholder syntax.
+### Effects
 
-Every returned placeholder must exist in the current request's local mapping.
+Detection, policy lookup, mapping, validation, and restoration operate locally. The provider call is treated as the external boundary, although M3 uses an offline mock. Console input/output is handled by `Main`.
 
-For example, if the request contains:
+### Interfaces and Responsibilities
 
-[[r1:NAME:1]]
+Separate classes with small public methods are used instead of one large gateway class. This keeps responsibilities visible and makes failure cases easier to test independently.
 
-but the provider returns:
+### Error Handling
 
-[[r1:NAME:99]]
+Controlled gateway failures use `GatewayException`. Invalid input, invalid policy, provider failures, and invalid provider responses stop the pipeline instead of falling back to an unmasked request.
 
-the system rejects the response rather than restoring a value.
+## Prompt Design
 
-## Restoration
+Prompt V1 asks for a short advising summary and follow-up information while preserving placeholders.
 
-After successful validation, placeholders are replaced with the original values from the local mapping.
+Prompt V2 adds a fixed `Advising Summary` / `Action Items` structure and explicitly tells the model not to invent unsupported information or placeholders.
 
-Restoration occurs only after the provider response returns to the local system.
+The same three synthetic cases were evaluated with both prompts. Prompt V2 was selected because it produced a more consistent format and contained stronger instructions against unsupported information.
 
-## Offline Mock Provider
+## Language Choice
 
-Milestone 2 uses a deterministic offline mock provider instead of a live AI service.
-
-The mock provider produces a predictable advising summary and action list so the privacy gateway can be tested without sending information to an external service.
-
-## Prompt Version 1
-
-The planned provider prompt is:
-
-"Summarize these academic advising notes into a short summary and add a list of important follow-up information. Preserve all placeholders exactly as they are given. Do not modify, remove, or create any placeholders."
-
-The M2 offline mock does not call a live language model, but this prompt represents the instructions that would be sent to a future provider.
-
-## Programming Language Choice
-
-Java is used for this project because its static type system and class-based structure fit the design of the privacy gateway.
-
-The gateway contains several pieces of data that need to stay clearly separated. For example, `MaskingResult` stores the masked text and a `Map<String, String>` containing the placeholder mappings. Java's static typing makes the expected types of these values explicit and allows some mistakes to be detected during compilation instead of only while the program is running.
-
-Java also works well for separating the gateway into components with clear responsibilities. The prototype uses separate classes for masking, storing results, the mock provider, response processing, the main program, and automated tests. This structure makes the pipeline easier to understand and modify as later milestones add more behavior.
-
-Python would require less code for some string-processing and regular-expression tasks and could make a small prototype faster to write. However, Java's stronger compile-time checking and structured class design are useful for this project because the placeholder mappings, validation steps, and component boundaries need to remain clear and predictable.
-
-For this project, the extra structure required by Java is a reasonable trade-off for clearer types, organization, and error checking.
-
-## M2 Scope
-
-Milestone 2 implements one complete single-turn request through the system.
-
-It currently includes:
-
-- Local detection
-- Local masking
-- Request-specific placeholder mappings
-- Term-list matching
-- Structured-pattern matching
-- Repeated-value handling
-- Multiple-entity handling
-- Offline mock provider
-- Response validation
-- Local restoration
-- Controlled invalid-placeholder errors
-- Automated tests
+Java was selected because static typing and class-based organization fit a pipeline with explicit categories, policies, request state, and validation stages. Python would require less code for some string-processing tasks, but Java's compile-time checking and clearer component boundaries are useful for this project.
 
 ## Current Limitations
 
-- Only synthetic names in the local term list are detected as names.
-- Student IDs are currently limited to nine-digit values.
-- The mock provider uses deterministic hard-coded output rather than real AI generation.
-- The program currently handles one request at a time.
-- Full MASK/REMOVE policy behavior is not implemented yet.
-- Cross-request isolation is not implemented yet.
-
-Those later behaviors are outside the required M2 scope.
-
-## JSON I/O Contract Note
-
-The project handbook refers to a separate shared CSCI4330 Project I/O Contract for M2. That separate document was not available in the course materials when this prototype was implemented.
-
-The current M2 prototype therefore uses command-line text input and output. The I/O layer can be adapted to the required JSON fields once the separate contract is available.
+- Names are limited to the local synthetic term list.
+- Student IDs are limited to nine-digit values.
+- Email detection is regex-based.
+- The evaluation dataset is small and synthetic.
+- The mock provider is deterministic and does not interpret prompt meaning.
+- The Java program does not integrate a live external AI API.
+- The current CLI handles one request at a time.
+- The separate course JSON I/O Contract was not available in the materials used for this revision, so this implementation does not claim conformance to unspecified JSON fields.

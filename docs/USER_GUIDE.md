@@ -1,108 +1,123 @@
 # User Guide
 
-## Milestone 2
+## Purpose
 
-Milestone 2 contains a working command-line prototype of the AI Privacy Gateway.
+The AI Privacy Gateway accepts one line of synthetic academic-advising notes, protects supported sensitive values locally, sends the protected text through an offline mock provider, validates the response, and restores authorized values locally.
 
-The program allows an academic advisor to enter synthetic advising notes. Supported sensitive information is masked locally before being passed to an offline mock provider.
+Do not use real student records.
 
 ## Requirements
 
-OpenJDK 24.0.2
+- OpenJDK 24.0.2
 
 ## Compile
 
-Open a terminal in the `src` directory.
+From the `src` directory:
 
-Run:
-
+```text
 javac *.java
+```
 
-## Run the Gateway
+## Run
 
-Run:
-
+```text
 java Main
+```
 
-The program will display:
+Example input:
 
-AI Privacy Gateway - Advising Summary
-
-Enter advising notes:
-
-Enter one line of synthetic advising notes.
-
-## Example Input
-
+```text
 Met with Jordan Lee, student ID 123456789. Jordan Lee needs to complete prerequisite paperwork. Follow-up should be sent to jordan.lee@example.com.
+```
 
-## Example Masked Request
+Example masked request:
 
+```text
 Met with [[r1:NAME:1]], student ID [[r1:STUDENT_ID:1]]. [[r1:NAME:1]] needs to complete prerequisite paperwork. Follow-up should be sent to [[r1:EMAIL:1]].
+```
 
-## Example Final Output
+After the provider response passes validation, the original values are restored in the final local output.
 
-The final output contains an advising summary and action items.
-
-After the provider response is validated, the original student name, student ID, and email address are restored locally.
-
-## Run Automated Tests
-
-Run:
-
-java GatewayTests
-
-Expected result:
-
-PASS: Normal Input
-PASS: Repeated Sensitive Values
-PASS: No Sensitive Information
-PASS: Invalid Placeholder Response
-PASS: Different Entities
-
-Tests Passed: 5
-Tests Failed: 0
-
-## Supported Sensitive Information
+## Supported Data
 
 ### Names
 
-Names must currently appear in the local synthetic name list.
-
-Supported examples include:
+Names are currently limited to the local synthetic list, including:
 
 - Jordan Lee
+- Jordan
 - Alex Carter
 - Morgan Smith
 
+When matches overlap, the longer match is preferred.
+
 ### Student IDs
 
-Student IDs are currently detected as nine-digit numbers.
-
-Example:
-
-123456789
+Student IDs are detected as exactly nine digits.
 
 ### Email Addresses
 
-Standard email-address patterns are detected.
+Common email-address formats are detected with a regular expression.
 
-Example:
+## Privacy Policies
 
-jordan.lee@example.com
+Each category can use `MASK` or `REMOVE`.
 
-## Important Notes
+If no policy is specified, the category defaults to `MASK`. Invalid policy text produces a controlled error.
 
-Use synthetic information only.
+The current `Main` workflow uses the configured/default policy rather than an interactive policy menu.
 
-Do not enter real student records or other real private information.
+## Placeholder Rules
 
-The provider in Milestone 2 is an offline mock provider. No live AI system is contacted.
+The syntax `[[...]]` is reserved for the gateway. User input containing reserved placeholder syntax is rejected.
 
-## Errors
+Provider responses are rejected when placeholders are malformed, unknown, modified, missing, or belong to another request.
 
-If the provider returns a placeholder that was not created for the current request, the program returns a controlled error.
+## Tests
 
-Example:
+Run:
 
-Invalid placeholder returned: [[r1:NAME:99]]
+```text
+java GatewayTests
+```
+
+Expected M3 result:
+
+```text
+Tests Passed: 20
+Tests Failed: 0
+```
+
+The test program returns a nonzero exit code if any check fails.
+
+## Evaluation
+
+Run:
+
+```text
+java EvaluationRunner
+```
+
+Observed M3 result:
+
+```text
+Detection TP: 7
+Detection FP: 0
+Detection FN: 0
+Precision: 1.000
+Recall: 1.000
+Outbound privacy leaks: 0
+```
+
+These values apply only to the included synthetic evaluation cases.
+
+## Troubleshooting
+
+If the program reports a placeholder error, verify that the provider response preserved every placeholder exactly.
+
+If compilation fails, confirm that all source files are in the same `src` directory and check:
+
+```text
+java -version
+javac -version
+```

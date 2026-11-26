@@ -1,108 +1,87 @@
 # AI Privacy Gateway
 
-## Project Scenario
+## Overview
 
-This project creates a local privacy gateway for an academic advisor using AI to summarize advising meetings.
+The AI Privacy Gateway is a Java command-line project for academic advising notes. It detects selected sensitive information locally, applies privacy policy, sends only protected text to a deterministic offline mock provider, validates the response, and restores authorized values locally.
 
-The AI-assisted task is to convert rough advising notes into a concise summary and action list while keeping selected sensitive student information local.
+Supported sensitive categories:
 
-## Milestone 2 Status
+- `NAME`
+- `EMAIL`
+- `STUDENT_ID`
 
-Milestone 2 contains a working Java prototype that processes one complete request through:
+The project uses synthetic data only.
 
-Input -> Detection -> Masking -> Offline Mock Provider -> Validation -> Restoration -> Output
+## Milestone 3 Status
 
-The prototype currently supports:
+Milestone 3 adds deterministic overlap handling, `MASK` and `REMOVE` policies, request-local mappings and cleanup, stricter placeholder validation, simulated provider failures, automated tests, detection/privacy metrics, and a two-prompt comparison.
 
-- Student names using a local synthetic term list
-- Student email addresses using pattern matching
-- Nine-digit student IDs using pattern matching
-- Request-specific placeholders
-- Repeated sensitive values
-- Multiple different entities in one request
-- Response validation
-- Local restoration of protected values
-- Controlled errors for invalid placeholders
-- Automated tests
+## Main Pipeline
 
-The provider used in Milestone 2 is an offline deterministic mock provider. No real student information or live AI service is used.
+`Input -> Validation -> Detection -> Policy -> Mapping/Masking -> Offline Mock Provider -> Response Validation -> Local Restoration -> Output`
 
-## Runtime
+Sensitive values remain local during the provider step.
 
-OpenJDK 24.0.2
+## Requirements
 
-## Source Files
+- Java / OpenJDK 24.0.2
 
-The Java source files are located in the `src` directory.
-
-Main program:
-
-`Main.java`
-
-Automated tests:
-
-`GatewayTests.java`
-
-## Compile
+## Compile and Run
 
 From the `src` directory:
 
-`javac *.java`
+```text
+javac *.java
+java Main
+```
 
-## Run the Gateway
+Example input:
 
-`java Main`
-
-The program will ask the user to enter advising notes.
-
-### Example Input
-
-`Met with Jordan Lee, student ID 123456789. Jordan Lee needs to complete prerequisite paperwork. Follow-up should be sent to jordan.lee@example.com.`
-
-### Example Masked Request
-
-`Met with [[r1:NAME:1]], student ID [[r1:STUDENT_ID:1]]. [[r1:NAME:1]] needs to complete prerequisite paperwork. Follow-up should be sent to [[r1:EMAIL:1]].`
-
-### Example Final Output
-
-Advising Summary:
-
+```text
 Met with Jordan Lee, student ID 123456789. Jordan Lee needs to complete prerequisite paperwork. Follow-up should be sent to jordan.lee@example.com.
+```
 
-Action Items:
+## Tests
 
-- Review registration requirements.
-- Complete any required forms before registration.
+Run:
 
-The protected student information is restored locally only after the mock provider response has been validated.
+```text
+java GatewayTests
+```
 
-## Run Automated Tests
+Observed M3 result:
 
-`java GatewayTests`
-
-Expected result:
-
-PASS: Normal Input  
-PASS: Repeated Sensitive Values  
-PASS: No Sensitive Information  
-PASS: Invalid Placeholder Response  
-PASS: Different Entities
-
-Tests Passed: 5  
+```text
+Tests Passed: 20
 Tests Failed: 0
+```
 
-The automated tests cover:
+Run the evaluation with:
 
-1. Normal input
-2. Repeated sensitive values
-3. No sensitive information
-4. Invalid placeholder response
-5. Different entities in one request
+```text
+java EvaluationRunner
+```
+
+Observed M3 metrics:
+
+```text
+Detection TP: 7
+Detection FP: 0
+Detection FN: 0
+Precision: 1.000
+Recall: 1.000
+Outbound privacy leaks: 0
+```
+
+These metrics apply only to the documented synthetic evaluation cases.
+
+## Documentation
+
+- `docs/DESIGN.md` - architecture and programming-language design decisions
+- `docs/USER_GUIDE.md` - running and using the program
+- `docs/EVALUATION.md` - tests, metrics, prompt comparison, and limitations
+- `docs/ASSISTANCE.md` - important AI assistance and verification
 
 ## Current Limitations
 
-- Only synthetic names in the local term list are detected as names.
-- Student IDs are currently expected to be nine digits.
-- Email detection uses a regular-expression pattern.
-- The AI provider is an offline mock rather than a live AI service.
-- The prototype currently handles a single request at a time.
+The detector uses a small synthetic name list, student IDs are limited to nine-digit values, and email detection uses a regular expression. The Java program uses an offline mock provider rather than a live AI API and handles one request at a time.

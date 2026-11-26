@@ -1,19 +1,18 @@
-import java.util.Map;
-
 public class MaskingResult {
-    private final String maskedText;
-    private final Map<String, String> placeholderMap;
 
-    public MaskingResult(String maskedText, Map<String, String> placeholderMap) {
+    private final String maskedText;
+    private final RequestContext requestContext;
+
+    public MaskingResult(String maskedText, RequestContext requestContext) {
         this.maskedText = maskedText;
-        this.placeholderMap = placeholderMap;
+        this.requestContext = requestContext;
     }
 
     public String getMaskedText() {
         return maskedText;
     }
 
-    public Map<String, String> getPlaceholderMap() {
-        return placeholderMap;
+    public RequestContext getRequestContext() {
+        return requestContext;
     }
 }
