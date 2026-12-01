@@ -12,9 +12,9 @@ Supported sensitive categories:
 
 The project uses synthetic data only.
 
-## Milestone 3 Status
+## Final Project Status
 
-Milestone 3 adds deterministic overlap handling, `MASK` and `REMOVE` policies, request-local mappings and cleanup, stricter placeholder validation, simulated provider failures, automated tests, detection/privacy metrics, and a two-prompt comparison.
+The final project includes deterministic overlap handling, `MASK` and `REMOVE` policies, request-local mappings and cleanup, strict placeholder validation, simulated provider failures, automated tests, detection/privacy metrics, a two-prompt comparison, and a documented final demo.
 
 ## Main Pipeline
 
@@ -49,7 +49,7 @@ Run:
 java GatewayTests
 ```
 
-Observed M3 result:
+Final verified result:
 
 ```text
 Tests Passed: 20
@@ -62,7 +62,7 @@ Run the evaluation with:
 java EvaluationRunner
 ```
 
-Observed M3 metrics:
+Final verified metrics:
 
 ```text
 Detection TP: 7
@@ -81,6 +81,35 @@ These metrics apply only to the documented synthetic evaluation cases.
 - `docs/USER_GUIDE.md` - running and using the program
 - `docs/EVALUATION.md` - tests, metrics, prompt comparison, and limitations
 - `docs/ASSISTANCE.md` - important AI assistance and verification
+
+## M4 Final Demo
+
+The final project demo uses the main command-line workflow.
+
+Run:
+
+```text
+java Main
+```
+
+Use this synthetic advising input:
+
+```text
+Met with Jordan Lee, student ID 123456789. Jordan Lee needs to complete prerequisite paperwork. Follow-up should be sent to jordan.lee@example.com.
+```
+
+The demo shows:
+
+- `Jordan Lee` masked as a `NAME`
+- the repeated name using the same placeholder
+- `123456789` masked as a `STUDENT_ID`
+- `jordan.lee@example.com` masked as an `EMAIL`
+- only the masked request reaching the provider stage
+- response validation
+- local restoration of the protected values
+- successful final advising output
+
+This demo uses synthetic information only and does not contact a live AI service.
 
 ## Current Limitations
 

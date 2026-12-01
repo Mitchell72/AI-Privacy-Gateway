@@ -1,8 +1,8 @@
 # Evaluation
 
-## M3 Testing
+## Final Testing
 
-Milestone 3 uses automated tests for normal behavior, edge cases, request isolation, policies, and provider failures.
+The final project uses automated tests for normal behavior, edge cases, request isolation, policies, and provider failures.
 
 The test suite covers:
 
@@ -11,7 +11,7 @@ The test suite covers:
 - no sensitive information
 - multiple entities
 - deterministic overlap handling
-- reserved placeholder syntax in user input
+- reserved placeholder syntax
 - default `MASK`
 - `REMOVE`
 - invalid policy
@@ -27,9 +27,9 @@ The test suite covers:
 - name-boundary false positives
 - one Unicode case
 
-The normal workflow also asserts that original protected values are restored after validation.
+The normal workflow also checks that protected values are restored after successful validation.
 
-Observed result:
+Final verified result:
 
 ```text
 Tests Passed: 20
@@ -42,7 +42,7 @@ The runner exits with a nonzero status if a test fails.
 
 `EvaluationRunner.java` uses four labeled synthetic cases containing supported names, emails, student IDs, repeated values, Unicode text, and one boundary case.
 
-Observed result:
+Final verified result:
 
 ```text
 Detection TP: 7
@@ -85,7 +85,7 @@ The Java mock produced the same deterministic output for V1 and V2 because it re
 
 ### Manual ChatGPT Comparison
 
-The same three masked synthetic cases were also manually evaluated in ChatGPT outside the Java program.
+The same three masked synthetic cases were manually evaluated in ChatGPT outside the Java program.
 
 Both prompts preserved placeholders, retained the required advising information, and did not add unsupported facts in the tested cases.
 
@@ -93,7 +93,37 @@ Prompt V2 produced the more consistent output structure and included stronger in
 
 ### Selected Prompt
 
-Prompt V2 was selected for the current workflow.
+Prompt V2 was selected for the final workflow.
+
+## Final M4 Verification
+
+Before final submission, the complete test suite, evaluation runner, and official demo were run again.
+
+Automated test result:
+
+```text
+Tests Passed: 20
+Tests Failed: 0
+```
+
+Detection and privacy evaluation:
+
+```text
+Detection TP: 7
+Detection FP: 0
+Detection FN: 0
+Precision: 1.000
+Recall: 1.000
+Outbound privacy leaks: 0
+```
+
+The official final demo used:
+
+```text
+Met with Jordan Lee, student ID 123456789. Jordan Lee needs to complete prerequisite paperwork. Follow-up should be sent to jordan.lee@example.com.
+```
+
+The demo successfully masked the name, repeated name, student ID, and email before the provider stage. The provider response passed validation, the protected values were restored locally, and the program finished with exit code 0.
 
 ## Limitations
 

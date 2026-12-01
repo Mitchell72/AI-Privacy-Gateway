@@ -81,7 +81,7 @@ Run:
 java GatewayTests
 ```
 
-Expected M3 result:
+Final verified result:
 
 ```text
 Tests Passed: 20
@@ -98,7 +98,7 @@ Run:
 java EvaluationRunner
 ```
 
-Observed M3 result:
+Final verified result:
 
 ```text
 Detection TP: 7
